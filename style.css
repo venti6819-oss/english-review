@@ -1,1 +1,13 @@
 *{box-sizing:border-box}html{background:#eff4fa;color:#17334f;font:17px/1.6 system-ui,sans-serif}body{max-width:760px;margin:auto;padding:0 20px 120px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #244b78;padding:22px 0}header strong{font: bold 26px serif}header span,small{font-size:14px;color:#475e73}h1{font-size:30px;margin:26px 0 12px}h2{font-size:21px}button,input,select{font:inherit;color:inherit;padding:10px 14px;border:1px solid #a9baca;border-radius:9px;background:white;min-height:46px}button{cursor:pointer;margin:4px 5px 4px 0}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b46a06}button.primary,nav button[aria-current=page]{background:#163963;color:white}.card{border-left:6px solid #487eb7;background:white;border-radius:4px 18px 18px 4px;padding:clamp(20px,5vw,40px);margin:18px 0}.word{font:500 clamp(36px,8vw,70px)/1.15 Georgia,serif;overflow-wrap:anywhere;margin:28px 0}.answer{font-size:22px}.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.choices button{text-align:left;overflow-wrap:anywhere}label{display:block;margin:14px 0}input,select{max-width:100%}label input{display:block;width:100%}nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,760px);background:#eff4fa;border-top:1px solid #b6c8d7;display:flex;padding:8px 6px max(8px,env(safe-area-inset-bottom));gap:3px}nav button{flex:1;margin:0;padding:8px 2px;font-size:15px}li{padding:9px 0}#notice{color:#843d09}button:disabled{opacity:.55}
+
+.ratings,.actions{display:flex;gap:8px;margin:16px 0 0}
+.ratings button,.actions button{flex:1;padding:12px 2px;margin:0;font-weight:600}
+.ratings button:first-child{background:#d9f4e9;border-color:#99d2bc;color:#145b43}
+.ratings button:nth-child(2){background:#fff2d3;border-color:#eac578;color:#744706}
+.ratings button:last-child{background:#ffebe7;border-color:#ecbab0;color:#973d34}
+.example{font:21px/1.4 Georgia,serif;background:#edf4fc;padding:12px;border-radius:8px}
+details{margin:10px 0;overflow-wrap:anywhere}
+summary{color:#315d8c;cursor:pointer;padding:6px 0}
+.answer{border-top:1px solid #ccd8e2;padding-top:12px;font-weight:600}
+#response p{margin:12px 0}
+@media(max-width:480px){.card{padding:17px}.word{margin:18px 0}.choices{grid-template-columns:1fr}h1{font-size:25px;margin-top:16px}}

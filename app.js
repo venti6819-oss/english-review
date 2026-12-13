@@ -29,7 +29,7 @@ function plan(){
  const nextDue=Math.min(...s.words.map(rec).filter(r=>r?.due>now).map(r=>r.due));
  return {newWords:unseen.slice(0,remaining),due,nextDue,today,dailyCapacity};
 }
-function record(w,rating,seconds){
+function record(w,rating,seconds,correction=false){
  const id=key(w),old=rec(w), r=old||{total:0,good:0,errors:0,streak:0,dates:[],interval:0};
  const ok=rating>=2;
  r.total++;r.good+=Number(ok);r.errors+=Number(!ok);r.streak=ok?r.streak+1:0;
@@ -37,7 +37,13 @@ function record(w,rating,seconds){
  r.interval=ok?Math.max(.25,(r.interval||.5)*(rating===3?3:2)*(seconds>12?.65:1)*(.6+.4*r.good/r.total)):rating===1?10/1440:2/1440;
  r.interval=Math.min(60,r.interval,Math.max(.25,(daysLeft()<0?120:(daysLeft()??120))/2));
  r.due=Date.now()+DAY*r.interval;s.history[id]=r;
- const d=s.days[dateKey()]||{total:0,new:0};d.total++;if(!old)d.new++;s.days[dateKey()]=d;save();
+ if(!correction){
+   const day=dateKey();
+   const counts=s.days[day] ||= {total:0,new:0};
+   counts.total++;
+   if(!old) counts.new++;
+ }
+ save();
 }
 function distance(a,b){
  let row=Array.from({length:b.length+1},(_,i)=>i);
@@ -118,16 +124,9 @@ function memoryContent(w){
 function recallCard(w, area){
   const labels = ['不记得','模糊','记得'];
   const before = rec(w) ? JSON.stringify(rec(w)) : null;
-  const day = dateKey();
-  const counts = {...(s.days[day] || {total:0,new:0})};
-  let elapsed;
   function reveal(rating){
-    if(elapsed === undefined) elapsed = (Date.now()-session.started)/1000;
-    if(before) s.history[key(w)] = JSON.parse(before);
-    else delete s.history[key(w)];
-    s.days[day] = {...counts};
+    const elapsed = (Date.now()-session.started)/1000;
     record(w,rating,elapsed);
-    const due = new Date(rec(w).due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
     area.innerHTML = '<div class="answer">'+esc(w.pos)+' '+esc(w.zh)+'</div>'+memoryContent(w);
     const near = similar(w)[0];
     if(near && distance(near.en,w.en)<=2){
@@ -142,12 +141,28 @@ function recallCard(w, area){
     input.oninput=()=>{w.note=input.value;note.querySelector('summary').textContent='我的联想'+(w.note?' · '+w.note:'');save()};
     area.append(note);
     const status=document.createElement('small');
-    status.textContent=labels[rating]+' · 下次复习 '+due;
+    status.setAttribute('role','status');
+    function updateStatus(label){
+      const due=new Date(rec(w).due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      status.textContent=label+' · 下次复习 '+due;
+    }
+    updateStatus(labels[rating]);
     area.append(status);
     const actions=document.createElement('div');
     actions.className='actions';
     area.append(actions);
-    btn('改选',()=>{actions.replaceChildren();showRatings(actions)},actions);
+    const mistake=btn('记错了',()=>{
+      if(before) s.history[key(w)]=JSON.parse(before);
+      else delete s.history[key(w)];
+      record(w,0,elapsed,true);
+      updateStatus('已记入错词本');
+      mistake.textContent='已记错';
+      mistake.disabled=true;
+    },actions);
+    if(rating===0){
+      mistake.textContent='已记错';
+      mistake.disabled=true;
+    }
     btn('下一个',()=>advance(),actions,true);
   }
   function showRatings(container){

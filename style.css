@@ -25,3 +25,39 @@ summary{color:#315d8c;cursor:pointer;padding:6px 0}
 .schedule>button{display:block;margin:12px 0}
 @media(max-width:360px){.task button{padding-inline:8px}.task strong{font-size:16px}}
 @media(max-width:480px){.card{padding:17px}.word{margin:18px 0}.choices{grid-template-columns:1fr}h1{font-size:25px;margin-top:16px}}
+.overview{padding:22px 0 12px}
+.overview h1{margin:0 0 12px}
+.overview b{float:right;font-variant-numeric:tabular-nums}
+progress{display:block;appearance:none;width:100%;height:9px;border:0;border-radius:10px;overflow:hidden;margin:8px 0;accent-color:#137664}
+progress::-webkit-progress-bar{background:#cedee9}
+progress::-webkit-progress-value{background:#137664;border-radius:10px}
+.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shortcuts button{margin:0;font-size:16px}
+.week{margin:18px 0;display:grid;grid-template-columns:1fr auto;align-items:center}
+.week h2{margin:0}
+.week button{background:transparent;border:0;color:#285481;padding-right:0}
+.graph{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,1fr);align-items:end;text-align:center;padding:16px 0}
+.graph small,.graph b{font-size:13px;font-variant-numeric:tabular-nums}
+.graph i{display:block;margin:5px auto;background:#7095bc;border-radius:4px;width:52%}
+.graph div:first-child i{background:#137664}
+.heat{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:14px}
+.heat span{aspect-ratio:1;background:#15866d;border-radius:4px}
+.tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.tools button{font-size:15px;padding:6px 10px}
+.translation{font-size:16px;color:#445f75}
+.compare{padding-left:12px;border-left:3px solid #d6aa54;overflow-wrap:anywhere}
+mark{background:#ffdf94;color:#573704;font-weight:bold}
+dialog{width:min(90%,480px);border:0;border-radius:14px;padding:22px}
+dialog::backdrop{background:#0b203c77}
+li,details,.choices{overflow-wrap:anywhere}
+.dark{color-scheme:dark;background:#101c29;color:#e0edf8}
+.dark nav{background:#101c29}
+.dark .card,.dark dialog,.dark input,.dark select,.dark button{background:#1d3044;color:#e0edf8;border-color:#516b82}
+.dark button.primary,.dark nav button[aria-current=page]{background:#a8d2ff;color:#0d2740}
+.dark small,.dark header span,.dark summary,.dark .translation,.dark .schedule p,.dark time,.dark #notice{color:#b7cce1}
+.dark .example{background:#101f30}
+.dark .ratings button:first-child{color:#91e6c6}
+.dark .ratings button:nth-child(2){color:#ffd893}
+.dark .ratings button:last-child{color:#ffb3ab}
+.dark .heat span,.dark .graph div:first-child i{background:#6cddbd}
+@media(max-width:480px){header{padding:15px 0}.overview{padding:15px 0 4px}.daily{margin:12px 0}.task{padding:14px 0}.week{margin:14px 0}.graph small{font-size:12px}}

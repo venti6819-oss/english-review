@@ -1,13 +1,8 @@
 'use strict';
-const demo = [
- ['assess','评估；评价','v.'],['access','进入；使用权','n./v.'],['excess','过量；超过的部分','n.'],
- ['adapt','适应；改编','v.'],['adopt','采用；收养','v.'],['adept','熟练的','adj.'],
- ['affect','影响','v.'],['effect','效果；作用','n.']
-].map(([en,zh,pos])=>({en,zh,pos}));
 const KEY='english-review-v1', DAY=86400000;
-const fresh=()=>({version:1,words:demo,demo:true,history:{},days:{},exam:'',minutes:20,limit:20});
+const fresh=()=>({version:1,words:courseWords,demo:false,history:{},days:{},exam:'',minutes:20,limit:20});
 let s=fresh(), storageOK=true;
-try { const raw=localStorage.getItem(KEY); if(raw) s=validateBackup(JSON.parse(raw)); }
+try { const raw=localStorage.getItem(KEY); if(raw){s=validateBackup(JSON.parse(raw));s.words=validateWords([...courseWords,...(s.demo?[]:s.words)]);s.demo=false} }
 catch {storageOK=false;notice('无法读取学习记录。请导出备份或检查浏览器存储。')}
 const main=document.querySelector('main'),nav=document.querySelector('nav');
 let tab='今日',session=null,mode='随机',filter='全部',query='';
@@ -77,10 +72,10 @@ function render(){
 }
 function list(){const ul=main.querySelector('ul');ul.replaceChildren();for(const w of s.words){if(!((w.en+' '+w.zh).toLowerCase().includes(query.trim().toLowerCase())) || filter==='错词'&&!weak(w)||filter==='重点'&&!w.important)continue;
  const near=filter==='易混'?similar(w).filter(x=>distance(w.en,x.en)<=2).slice(0,2):[];if(filter==='易混'&&!near.length)continue;
- const li=document.createElement('li');li.innerHTML='<b>'+esc(w.en)+'</b> '+esc(w.pos)+' '+esc(w.zh)+(w.important?' ★':'')+near.map(x=>'<br><small>'+esc(x.en)+'　'+esc(x.zh)+'</small>').join('');ul.append(li)}if(!ul.children.length)ul.textContent='没有匹配的词条。'}
+ const li=document.createElement('li');li.innerHTML='<b>'+esc(w.en)+(w.cet6?'★':'')+'</b> '+esc(w.pos)+' '+esc(w.zh)+(w.important?' · 重点':'')+near.map(x=>'<br><small>'+esc(x.en)+'　'+esc(x.zh)+'</small>').join('');ul.append(li)}if(!ul.children.length)ul.textContent='没有匹配的词条。'}
 function validateWords(words){if(!Array.isArray(words)||!words.length||words.some(w=>!w||['en','zh'].some(k=>typeof w[k]!=='string'||!w[k].trim())))throw Error('每个词条需要 en 和 zh 字段。');return [...new Map(words.map(w=>[key(w),w])).values()]}
 function validateBackup(b){if(b?.version!==1||!b.history||!b.days||!(b.minutes>=1&&b.minutes<=240)||!(b.limit>=1&&b.limit<=500))throw Error('备份格式无效');b.words=validateWords(b.words);for(const r of Object.values(b.history))if(!Array.isArray(r?.dates)||!['total','good','errors','streak','interval','due'].every(k=>Number.isFinite(r[k])&&r[k]>=0))throw Error('学习记录无效');return b}
-function settings(){main.innerHTML+='<form><label>考试日期<input type="date" id="exam"></label><label>每日学习时间（分钟）<input type="number" id="minutes" min="1" max="240" required></label><label>每日新词上限<input type="number" id="limit" min="1" max="500" required></label><button class="primary">保存计划</button></form><h2>词库与备份</h2><p>导入 JSON 词条数组，必填 en、zh，可附 pos、important、hint。首次导入将替换演示词表。</p><label>导入词库或恢复备份<input type="file" accept=".json,application/json"></label>';
+function settings(){main.innerHTML+='<form><label>考试日期<input type="date" id="exam"></label><label>每日学习时间（分钟）<input type="number" id="minutes" min="1" max="240" required></label><label>每日新词上限<input type="number" id="limit" min="1" max="500" required></label><button class="primary">保存计划</button></form><h2>词库与备份</h2><p>导入 JSON 词条数组，必填 en、zh，可附 pos、important、hint。导入的词条将合并到课本词库。</p><label>导入词库或恢复备份<input type="file" accept=".json,application/json"></label>';
  for(const k of ['exam','minutes','limit'])main.querySelector('#'+k).value=s[k];
  main.querySelector('form').onsubmit=e=>{e.preventDefault();s.exam=main.querySelector('#exam').value;s.minutes=+main.querySelector('#minutes').value;s.limit=+main.querySelector('#limit').value;notice('');save();render()};
  main.querySelector('[type=file]').onchange=async e=>{try{const raw=JSON.parse(await e.target.files[0].text());if(Array.isArray(raw)){const words=validateWords(raw);if(s.demo){s.history={};s.days={}}s.words=validateWords([...(s.demo?[]:s.words),...words]);s.demo=false}else{const b=validateBackup(raw);if(!confirm('用备份替换当前词库和学习记录？'))return;s=b}storageOK=true;notice('导入成功');save();render()}catch(err){notice('导入失败。'+err.message)}};
@@ -89,5 +84,6 @@ function settings(){main.innerHTML+='<form><label>考试日期<input type="date"
 }
 render();
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>notice('离线资源未能保存，请联网后重新打开。'));
+
 
 

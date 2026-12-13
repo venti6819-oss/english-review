@@ -132,15 +132,16 @@ function advance(next=true){
   main.innerHTML='<h1>'+esc(session.title)+'</h1><section class="card"><small>第 '+(session.i+1)+' / '+session.items.length+' 题</small><h2 class="word"></h2><div class="tools"></div><div id="response"></div></section>';
   const word=main.querySelector('.word');
   word.textContent=w.en;
-  word.onclick=()=>pronounce(w);
-  wordTools(w,main.querySelector('.tools'));
+  const bar=main.querySelector('.tools');
+  word.onclick=()=>bar.querySelector('.speaker').click();
+  wordTools(w,bar);
   recallCard(w,main.querySelector('#response'));
 }
 let audioPlayer;
-function pronounce(w){
-  const info=document.querySelector('#voiceInfo');
+function pronounce(w,info){
   const accent=s.accent==='uk'?'uk':'us';
-  const text=w.en.replace(/\([^)]*\)/g,'').replace(/sb\./g,'somebody').replace(/sth\./g,'something').split('/')[0].trim();
+  const text=pronunciations.get(w.en.toLowerCase())?.[2] ||
+    w.en.replace(/\([^)]*\)/g,'').replace(/sb\./g,'somebody').replace(/sth\./g,'something').split('/')[0].trim();
   if(audioPlayer) audioPlayer.pause();
   audioPlayer=null;
   window.speechSynthesis?.cancel();
@@ -168,14 +169,36 @@ function pronounce(w){
     if(player===audioPlayer) speak();
   });
 }
+function pronunciationRow(w){
+  const row=document.createElement('div');
+  row.className='pronunciation';
+  const uk=s.accent==='uk';
+  const label=(uk?'播放英音':'播放美音')+' · '+w.en;
+  const info=document.createElement('small');
+  info.setAttribute('role','status');
+  const speaker=btn('',()=>pronounce(w,info),row);
+  speaker.className='speaker';
+  speaker.setAttribute('aria-label',label);
+  speaker.title=label;
+  speaker.innerHTML='<span aria-hidden="true">🔊</span>';
+  const entry=pronunciations.get(w.en.toLowerCase());
+  const ipa=entry?.[uk?0:1] || (uk?w.ipaUK:w.ipaUS) || w.ipa;
+  if(ipa){
+    const transcription=document.createElement('span');
+    transcription.lang=uk?'en-GB':'en-US';
+    transcription.textContent='/'+ipa+'/';
+    row.append(transcription);
+  }
+  row.append(info);
+  return row;
+}
 function wordTools(w,bar){
-  btn(s.accent==='uk'?'听英音':'听美音',()=>pronounce(w),bar);
+  bar.append(pronunciationRow(w));
   const star=btn(w.star?'★ 已收藏':'☆ 收藏',()=>{
     w.star=!w.star;
     star.textContent=w.star?'★ 已收藏':'☆ 收藏';
     save();
   },bar);
-  bar.insertAdjacentHTML('beforeend','<small id="voiceInfo" role="status"></small>');
 }
 function diffWord(a,b){
   let first=0,last=0;
@@ -201,6 +224,7 @@ main.addEventListener('touchend',e=>{
     const prev=session.items[session.i-1];
     const panel=document.createElement('dialog');
     panel.innerHTML='<h2>'+esc(prev.en)+'</h2>'+esc(prev.zh)+memoryContent(prev);
+    panel.querySelector('h2').after(pronunciationRow(prev));
     btn('回到当前词',()=>panel.close(),panel,true);
     panel.onclose=()=>panel.remove();
     document.body.append(panel);
@@ -260,6 +284,7 @@ function examQuestion(){
   window.scrollTo(0,0);
   main.innerHTML='<h1>'+(paper.instant?'即时练习':'模拟考试')+'</h1><section class="card"><small>第 '+(paper.index+1)+' / '+paper.questions.length+' 题</small><h2 class="word">'+esc(q.reverse?w.zh:w.en)+'</h2><div class="choices"></div></section>';
   const panel=main.querySelector('.card');
+  if(!q.reverse)panel.querySelector('.word').after(pronunciationRow(w));
   const choices=panel.querySelector('.choices');
   for(const id of q.choices){
     const x=words.get(id);
@@ -272,7 +297,10 @@ function examQuestion(){
     },choices,id===q.answer);
     button.disabled=paper.instant && !!q.answer;
   }
-  if(q.answer && paper.instant)panel.insertAdjacentHTML('beforeend',explain(q,words));
+  if(q.answer && paper.instant){
+    if(q.reverse)panel.append(pronunciationRow(w));
+    panel.insertAdjacentHTML('beforeend',explain(q,words));
+  }
   if(!paper.instant && paper.index) btn('上一题',()=>{paper.index--;save();examQuestion()},panel);
   const last=paper.index===paper.questions.length-1;
   const next=btn(last?'交卷':'下一题',()=>{
@@ -417,6 +445,7 @@ function list(){
     matched.push(w);
     const li=document.createElement('li');
     li.innerHTML='<b>'+esc(w.en)+(w.cet6?'★':'')+'</b> '+esc(w.pos)+' '+esc(w.zh)+(w.important?' · 重点':'')+' <small>'+levels[level(w)]+'</small>'+near.map(x=>compare(w,x)).join('')+'<details><summary>例句与助记</summary>'+memoryContent(w)+esc(w.note)+'</details>';
+    li.firstChild.after(pronunciationRow(w));
     btn(w.star?'取消收藏':'收藏',()=>{w.star=!w.star;save();list()},li.lastChild);
     ul.append(li);
   }

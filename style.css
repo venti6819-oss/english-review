@@ -61,3 +61,15 @@ li,details,.choices{overflow-wrap:anywhere}
 .dark .ratings button:last-child{color:#ffb3ab}
 .dark .heat span,.dark .graph div:first-child i{background:#6cddbd}
 @media(max-width:480px){header{padding:15px 0}.overview{padding:15px 0 4px}.daily{margin:12px 0}.task{padding:14px 0}.week{margin:14px 0}.graph small{font-size:12px}}
+.card .word{margin-bottom:6px}
+.tools{justify-content:space-between;margin:0 0 12px}
+.pronunciation{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 170px;color:#405e7a;line-height:1.35}
+.pronunciation span[lang]{font:18px/1.4 "Segoe UI","Lucida Grande",Arial,sans-serif;overflow-wrap:anywhere}
+.pronunciation .speaker,.dark .pronunciation .speaker{flex:none;width:44px;height:44px;padding:0;margin:0 0 0 -6px;background:transparent;border:0;display:grid;place-items:center}
+.speaker span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#e4effc;font-size:16px}
+.speaker:active span{transform:scale(.92)}
+.pronunciation small{font-size:12px}
+.pronunciation small:empty{display:none}
+.dark .pronunciation{color:#b9d3ec}
+.dark .speaker span{background:#374f69}
+.card>.pronunciation{margin-bottom:12px}

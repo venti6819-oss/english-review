@@ -32,7 +32,7 @@ function record(w,rating,seconds){
  r.total++;r.good+=Number(ok);r.errors+=Number(!ok);r.streak=ok?r.streak+1:0;
  if(ok&&!r.dates.includes(dateKey()))r.dates.push(dateKey());
  r.interval=ok?Math.max(.25,(r.interval||.5)*(rating===3?3:2)*(seconds>12?.65:1)*(.6+.4*r.good/r.total)):rating===1?10/1440:2/1440;
- r.interval=Math.min(60,r.interval,Math.max(.25,(daysLeft()??120)/2));
+ r.interval=Math.min(60,r.interval,Math.max(.25,(daysLeft()<0?120:(daysLeft()??120))/2));
  r.due=Date.now()+DAY*r.interval;s.history[id]=r;
  const d=s.days[dateKey()]||{total:0,new:0};d.total++;if(!old)d.new++;s.days[dateKey()]=d;save();
 }
@@ -44,6 +44,26 @@ function distance(a,b){
 function similar(w){return shuffled(s.words.filter(x=>x.en!==w.en && x.zh!==w.zh)).map(x=>[distance(w.en,x.en),x]).sort((a,b)=>a[0]-b[0]).map(pair=>pair[1])}
 function btn(label,fn,container=main,primary=false){const b=document.createElement('button');b.textContent=label;b.classList.toggle('primary',primary);b.onclick=fn;container.append(b);return b}
 function start(items,quiz=false){session={items,i:0,quiz,shown:false,score:0};advance(false)}
+const scenes = {
+ swallow:'上台发言前，你紧张地咽了一下口水。把吞咽的动作和 swallow 连起来。',
+ 'jut out':'想象抽屉没有推回去，一角突出来，你经过时碰到了它。',
+ frank:'朋友问你对演讲的看法，你坦率地指出开头太长。想一想你会怎么说。',
+ 'in charge of':'小组展示时，你负责安排每个人的发言顺序。试着说 I am in charge of the presentation.',
+ 'fill out':'想象报名表上还有三个空格，自己正逐格填写。'
+};
+function addMemoryCue(area,w){
+ const detail=document.createElement('details');
+ const heading=document.createElement('summary');
+ heading.textContent='场景联想与辨析';detail.append(heading);
+ const cue=document.createElement('p');
+ const neighbor=similar(w).find(x=>distance(x.en,w.en)<=2);
+ cue.textContent=scenes[w.en]||'回想今天遇到的一件事，用这个词描述其中一个人、动作或结果。';
+ detail.append(cue);
+ if(neighbor){const pair=document.createElement('p');pair.textContent='比较拼写：'+neighbor.en+'（'+neighbor.zh+'）与 '+w.en+'（'+w.zh+'）';detail.append(pair)}
+ const label=document.createElement('label');label.textContent='我的联想';const input=document.createElement('input');
+ input.placeholder='写下自己的场景或例句';input.value=w.note||'';input.oninput=()=>{w.note=input.value;save()};label.append(input);detail.append(label);
+ area.insertBefore(detail,area.lastChild);
+}
 function advance(next=true){
  if(next)session.i++;
  if(session.i>=session.items.length){main.innerHTML='<h1>本轮完成</h1><p>已练习 '+session.i+' 个词条。'+(session.quiz?'答对 '+session.score+' 题。':'')+'</p>';session=null;btn('返回',render);return}
@@ -52,7 +72,7 @@ function advance(next=true){
  const prompt=main.querySelector('.word'),area=main.querySelector('#response');
  if(!session.quiz){
  prompt.textContent=w.en;area.innerHTML='<p>先回忆中文释义</p>';
- btn('显示答案',()=>{const seconds=(Date.now()-session.started)/1000;area.innerHTML='<p class="answer">'+esc(w.pos)+' '+esc(w.zh)+'</p><p>'+esc(w.hint)+'</p><div class="choices"></div>';['完全不认识','有印象','想起来了','非常熟悉'].forEach((label,i)=>btn(label,()=>{record(w,i,seconds);advance()},area.lastChild))},area,true);return}
+ btn('显示答案',()=>{const seconds=(Date.now()-session.started)/1000;area.innerHTML='<p class="answer">'+esc(w.pos)+' '+esc(w.zh)+'</p><p>'+esc(w.hint)+'</p><div class="choices"></div>';addMemoryCue(area,w);['完全不认识','有印象','想起来了','非常熟悉'].forEach((label,i)=>btn(label,()=>{record(w,i,seconds);const minutes=Math.ceil(rec(w).interval*1440);notice(w.en+" 将在约 "+(minutes<60?minutes+" 分钟":Math.round(minutes/60)+" 小时")+"后复习");advance()},area.lastChild))},area,true);return}
  const reverse=mode==='中选英'||(mode==='随机'&&Math.random()<.5),field=reverse?'en':'zh';prompt.textContent=w[reverse?'zh':'en'];
  const used=new Set([w[field]]),others=similar(w).filter(x=>!used.has(x[field])&&used.add(x[field])).slice(0,3);
  if(others.length<3){area.textContent='不同答案不足四项，请补充词库。';btn('下一题',()=>advance(),area);return}
@@ -84,6 +104,7 @@ function settings(){main.innerHTML+='<form><label>考试日期<input type="date"
 }
 render();
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>notice('离线资源未能保存，请联网后重新打开。'));
+
 
 
 

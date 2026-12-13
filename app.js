@@ -12,7 +12,7 @@ catch {storageOK=false;notice('无法读取学习记录。请导出备份或检�
 const main=document.querySelector('main'),nav=document.querySelector('nav');
 let tab='今日',session=null,mode='随机',filter='全部',query='';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const key=w=>'w:'+w.en.trim().toLowerCase()+'|'+w.zh.trim();
+function key(w){return 'w:'+w.en.trim().toLowerCase()+'|'+w.zh.trim()}
 const rec=w=>s.history[key(w)];
 const dateKey=()=>new Date().toLocaleDateString('sv-SE');
 const daysLeft=()=>s.exam?Math.round((Date.parse(s.exam)-Date.parse(dateKey()))/DAY):null;
@@ -89,4 +89,5 @@ function settings(){main.innerHTML+='<form><label>考试日期<input type="date"
 }
 render();
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>notice('离线资源未能保存，请联网后重新打开。'));
+
 

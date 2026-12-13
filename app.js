@@ -101,6 +101,67 @@ function dailyTasks(){
   }
 }
 
+function showSchedule(){
+  const now=Date.now();
+  const dateFormat=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',weekday:'short'});
+  const timeFormat=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const today=dateFormat.format(now);
+  const tomorrow=new Date(now);
+  tomorrow.setDate(tomorrow.getDate()+1);
+  const groups=new Map([['现在到期',[]],['今天稍后',[]]]);
+  const scheduled=s.words.filter(rec).sort((a,b)=>rec(a).due-rec(b).due);
+  for(const word of scheduled){
+    const due=rec(word).due;
+    const date=dateFormat.format(due);
+    let label=date;
+    if(due<=now) label='现在到期';
+    else if(date===today) label='今天稍后';
+    else if(date===dateFormat.format(tomorrow)) label='明天 · '+date;
+    if(!groups.has(label)) groups.set(label,[]);
+    groups.get(label).push(word);
+  }
+  const previous=main.querySelector('.schedule');
+  const expanded=new Set([...main.querySelectorAll('.schedule details[open]')].map(el=>el.dataset.group));
+  const panel=document.createElement('section');
+  panel.className='card schedule';
+  if(!previous){
+    window.scrollTo(0,0);
+    main.innerHTML='<h1>复习计划</h1><small>每个词显示下一次复习时间，答题后自动更新。</small>';
+    main.append(panel);
+    btn('返回今日',render);
+  }else previous.replaceWith(panel);
+  if(!scheduled.length){
+    panel.textContent='学完第一个词后，这里会显示复习时间。';
+    btn('学习新词',()=>startQueue('newWords'),panel,true);
+    return;
+  }
+  const dueCount=groups.get('现在到期').length;
+  if(dueCount) queueButton('due',dueCount,panel);
+  for(const [label,words] of groups){
+    const group=document.createElement(words.length?'details':'p');
+    panel.append(group);
+    if(!words.length){
+      group.textContent=label+' · 0 个';
+      continue;
+    }
+    group.dataset.group=label;
+    group.open=previous?expanded.has(label):label==='今天稍后' && !dueCount;
+    const summary=document.createElement('summary');
+    summary.textContent=label+' · '+words.length+' 个';
+    group.append(summary);
+    for(const word of words){
+      const due=rec(word).due;
+      const row=document.createElement('div');
+      const time=document.createElement('time');
+      const name=document.createElement('span');
+      time.textContent=(due<=now && dateFormat.format(due)!==today?dateFormat.format(due)+' ':'')+timeFormat.format(due);
+      name.textContent=word.en;
+      row.append(time,name);
+      group.append(row);
+    }
+  }
+}
+
 function finishSession(){
   const {title,i,quiz,score}=session;
   session=null;
@@ -110,6 +171,7 @@ function finishSession(){
     if(newWords.length) queueButton('newWords',newWords.length,main);
     if(due.length) queueButton('due',due.length,main);
   }
+  btn('复习计划',()=>{tab='今日';render();showSchedule()});
   btn('返回',render);
 }
 function memoryContent(w){
@@ -142,11 +204,8 @@ function recallCard(w, area){
     area.append(note);
     const status=document.createElement('small');
     status.setAttribute('role','status');
-    function updateStatus(label){
-      const due=new Date(rec(w).due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-      status.textContent=label+' · 下次复习 '+due;
-    }
-    updateStatus(labels[rating]);
+    const due=new Date(rec(w).due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    status.textContent=labels[rating]+' · 下次复习 '+due;
     area.append(status);
     const actions=document.createElement('div');
     actions.className='actions';
@@ -155,9 +214,7 @@ function recallCard(w, area){
       if(before) s.history[key(w)]=JSON.parse(before);
       else delete s.history[key(w)];
       record(w,0,elapsed,true);
-      updateStatus('已记入错词本');
-      mistake.textContent='已记错';
-      mistake.disabled=true;
+      advance();
     },actions);
     if(rating===0){
       mistake.textContent='已记错';
@@ -196,6 +253,7 @@ function render(){
  main.innerHTML='<h1>'+({今日:'今日学习',考试:'模拟考试',词库:'完整词库',统计:'学习统计',设置:'学习设置'})[tab]+'</h1>';
  if(tab==='今日'){
  dailyTasks();
+ btn('复习计划',showSchedule);
  const difficult=s.words.filter(weak);
  if(difficult.length)btn('强化错词 · '+difficult.length,()=>start(shuffled(difficult).slice(0,20)));
  if(days===null)btn('设置考试日期',()=>{tab='设置';render()});
@@ -219,6 +277,7 @@ function settings(){main.innerHTML+='<form><label>考试日期<input type="date"
 }
 render();
 function refreshTasks(){
+  if(!document.hidden && main.querySelector('.schedule')) showSchedule();
   if(!document.hidden && main.querySelector('.daily')) render();
 }
 setInterval(refreshTasks,30000);

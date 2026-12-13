@@ -17,5 +17,11 @@ summary{color:#315d8c;cursor:pointer;padding:6px 0}
 .task button{flex:none;margin:0}
 .task button:disabled{background:#e7eef6;color:#52677b;border-color:transparent;opacity:1;cursor:default}
 .task strong{font-size:18px}
+.schedule details{border-top:1px solid #d7e2ee;padding:6px 0}
+.schedule summary{font-weight:600}
+.schedule details div{display:flex;gap:16px;padding:5px 0;line-height:1.4}
+.schedule time{flex:none;max-width:42%;color:#475e73;font-size:15px;font-variant-numeric:tabular-nums}
+.schedule p{color:#52677b}
+.schedule>button{display:block;margin:12px 0}
 @media(max-width:360px){.task button{padding-inline:8px}.task strong{font-size:16px}}
 @media(max-width:480px){.card{padding:17px}.word{margin:18px 0}.choices{grid-template-columns:1fr}h1{font-size:25px;margin-top:16px}}

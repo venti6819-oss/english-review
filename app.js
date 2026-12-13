@@ -18,13 +18,16 @@ function save(){try{if(!storageOK)throw Error();localStorage.setItem(KEY,JSON.st
 function shuffled(items){const a=items.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]= [a[j],a[i]]}return a}
 function plan(){
  const unseen=shuffled(s.words.filter(w=>!rec(w))).sort((a,b)=>Number(!!b.important)-Number(!!a.important));
- const due=s.words.filter(w=>rec(w)?.due<=Date.now()).sort((a,b)=>Number(weak(b))-Number(weak(a)) || rec(a).due-rec(b).due);
- const today=s.days[dateKey()]||{total:0,new:0}, capacity=Math.max(0,Math.floor(s.minutes*60/20)-today.total);
+ const now=Date.now();
+ const due=s.words.filter(w=>rec(w)?.due<=now).sort((a,b)=>Number(weak(b))-Number(weak(a)) || rec(a).due-rec(b).due);
+ const today=s.days[dateKey()]||{total:0,new:0};
  const days=daysLeft(), studyDays=Math.max(1,(days??1)-(days>3?2:0));
  const target=days===null?s.limit:Math.ceil((unseen.length+today.new)/studyDays);
- const n=Math.min(unseen.length,Math.max(0,Math.min(s.limit,target)-today.new),Math.max(0,capacity-Math.min(due.length,Math.ceil(capacity*.6))));
- const review=due.slice(0,capacity-n);
- return {items:shuffled([...review,...unseen.slice(0,n)]),n,reviews:review.length};
+ const dailyCapacity=Math.floor(s.minutes*60/20);
+ const newGoal=Math.min(s.limit,target,dailyCapacity);
+ const remaining=Math.max(0,newGoal-today.new);
+ const nextDue=Math.min(...s.words.map(rec).filter(r=>r?.due>now).map(r=>r.due));
+ return {newWords:unseen.slice(0,remaining),due,nextDue,today,dailyCapacity};
 }
 function record(w,rating,seconds){
  const id=key(w),old=rec(w), r=old||{total:0,good:0,errors:0,streak:0,dates:[],interval:0};
@@ -43,7 +46,66 @@ function distance(a,b){
 }
 function similar(w){return shuffled(s.words.filter(x=>x.en!==w.en && x.zh!==w.zh)).map(x=>[distance(w.en,x.en),x]).sort((a,b)=>a[0]-b[0]).map(pair=>pair[1])}
 function btn(label,fn,container=main,primary=false){const b=document.createElement('button');b.textContent=label;b.classList.toggle('primary',primary);b.onclick=fn;container.append(b);return b}
-function start(items,quiz=false){session={items,i:0,quiz,shown:false,score:0};advance(false)}
+function start(items,quiz=false,title='错词强化'){
+  session={items,i:0,quiz,title:quiz?'模拟考试':title,score:0};
+  advance(false);
+}
+
+function startQueue(queue){
+  const tasks=plan();
+  const words=tasks[queue];
+  if(!words.length) return render();
+  const remainingTime=Math.max(0,tasks.dailyCapacity-tasks.today.total);
+  const batchSize=Math.min(20,remainingTime || tasks.dailyCapacity);
+  start(words.slice(0,batchSize),false,queue==='newWords'?'学习新词':'到期复习');
+}
+
+function queueButton(queue,count,container){
+  const label=queue==='newWords'?'学习新词':'到期复习';
+  const button=btn(label,()=>startQueue(queue),container,true);
+  button.disabled=count===0;
+}
+
+function dailyTasks(){
+  const {newWords,due,nextDue,today,dailyCapacity}=plan();
+  const panel=document.createElement('section');
+  panel.className='card daily';
+  const newInfo=newWords.length?'待学 '+newWords.length+' 个':'今日新词已完成';
+  let reviewInfo=due.length?'待复习 '+due.length+' 个':'暂无到期词';
+  if(!due.length && Number.isFinite(nextDue)){
+    reviewInfo='下次 '+new Date(nextDue).toLocaleString('zh-CN',{
+      month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'
+    });
+  }
+  for(const [queue,count,info,done] of [
+    ['newWords',newWords.length,newInfo,'今日已学 '+today.new+' 个'],
+    ['due',due.length,reviewInfo,'今日已复习 '+(today.total-today.new)+' 次']
+  ]){
+    const row=document.createElement('div');
+    row.className='task';
+    row.innerHTML='<div><strong>'+info+'</strong><small>'+done+'</small></div>';
+    queueButton(queue,count,row);
+    panel.append(row);
+  }
+  main.append(panel);
+  if(today.total>=dailyCapacity && (newWords.length || due.length)){
+    const info=document.createElement('p');
+    info.textContent='今日预计学习时长已用完，可以按需加练。';
+    main.append(info);
+  }
+}
+
+function finishSession(){
+  const {title,i,quiz,score}=session;
+  session=null;
+  main.innerHTML='<h1>'+title+' · 本轮完成</h1><p>已练习 '+i+' 个词条。'+(quiz?'答对 '+score+' 题。':'')+'</p>';
+  if(tab==='今日'){
+    const {newWords,due}=plan();
+    if(newWords.length) queueButton('newWords',newWords.length,main);
+    if(due.length) queueButton('due',due.length,main);
+  }
+  btn('返回',render);
+}
 function memoryContent(w){
   const [example, cue, formation] = memoryByWord.get(w.en+'|'+w.zh) || [w.example,w.hint,w.formation];
   const parts = [];
@@ -98,9 +160,9 @@ function recallCard(w, area){
 function advance(next=true){
  if(next)session.i++;
  window.scrollTo(0,0);
- if(session.i>=session.items.length){main.innerHTML='<h1>本轮完成</h1><p>已练习 '+session.i+' 个词条。'+(session.quiz?'答对 '+session.score+' 题。':'')+'</p>';session=null;btn('返回',render);return}
+ if(session.i>=session.items.length) return finishSession();
  const w=session.items[session.i];session.started=Date.now();
- main.innerHTML='<h1>'+(session.quiz?'模拟考试':'主动回忆')+'</h1><section class="card"><small>第 '+(session.i+1)+' / '+session.items.length+' 题</small><h2 class="word"></h2><div id="response"></div></section>';
+ main.innerHTML='<h1>'+session.title+'</h1><section class="card"><small>第 '+(session.i+1)+' / '+session.items.length+' 题</small><h2 class="word"></h2><div id="response"></div></section>';
  const prompt=main.querySelector('.word'),area=main.querySelector('#response');
  if(!session.quiz){
  prompt.textContent=w.en;
@@ -117,13 +179,8 @@ function render(){
  session=null;nav.replaceChildren();['今日','考试','词库','统计','设置'].forEach(t=>{const b=btn(t,()=>{tab=t;render()},nav);if(tab===t)b.setAttribute('aria-current','page')});
  const days=daysLeft();document.querySelector('#countdown').textContent=days===null?'尚未设置考试日':days<0?'考试日期已过':days===0?'今天考试':'距考试 '+days+' 天';
  main.innerHTML='<h1>'+({今日:'今日学习',考试:'模拟考试',词库:'完整词库',统计:'学习统计',设置:'学习设置'})[tab]+'</h1>';
- if(tab==='今日'){const p=plan(); main.innerHTML+='<section class="card"><h2>英文回忆中文</h2><p>新词 '+p.n+' 个　到期复习 '+p.reviews+' 个</p></section>';if(p.items.length)btn('开始今日学习',()=>start(p.items),main.lastChild,true);else main.lastChild.innerHTML+='<p>当前任务已完成。</p>';
- const next = s.words.map(rec).filter(r=>r?.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
- if(next){
-   const info=document.createElement('p');
-   info.textContent='最近一次待复习 · '+new Date(next.due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-   main.append(info);
- }
+ if(tab==='今日'){
+ dailyTasks();
  const difficult=s.words.filter(weak);
  if(difficult.length)btn('强化错词 · '+difficult.length,()=>start(shuffled(difficult).slice(0,20)));
  if(days===null)btn('设置考试日期',()=>{tab='设置';render()});
@@ -146,7 +203,9 @@ function settings(){main.innerHTML+='<form><label>考试日期<input type="date"
  const p=document.createElement('p');p.textContent='在 iPhone Safari 中，通过分享菜单选择“添加到主屏幕”。';main.append(p);
 }
 render();
-setInterval(()=>{
-  if(tab==='今日' && !session && !main.querySelector('.card')?.querySelector('.word') && main.querySelector('.card')) render();
-},30000);
+function refreshTasks(){
+  if(!document.hidden && main.querySelector('.daily')) render();
+}
+setInterval(refreshTasks,30000);
+document.addEventListener('visibilitychange',refreshTasks);
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>notice('离线资源未能保存，请联网后重新打开。'));

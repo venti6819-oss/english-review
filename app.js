@@ -11,22 +11,25 @@ function key(w){return 'w:'+w.en.trim().toLowerCase()+'|'+w.zh.trim()}
 const rec=w=>s.history[key(w)];
 const dateKey=()=>new Date().toLocaleDateString('sv-SE');
 const daysLeft=()=>s.exam?Math.round((Date.parse(s.exam)-Date.parse(dateKey()))/DAY):null;
-const mastered=r=>r && r.streak>=3 && r.good/r.total>=.75 && r.dates.length>=3 && r.verified===true;
+const mastered=r=>r && !r.stage && r.streak>=3 && r.good/r.total>=.75 && r.dates.length>=3 && r.verified===true;
 const weak=w=>rec(w)?.errors>0 && !mastered(rec(w));
 function notice(msg){document.querySelector('#notice').textContent=msg}
 function save(){try{if(!storageOK)throw Error();localStorage.setItem(KEY,JSON.stringify(s))}catch{notice('自动保存不可用，请在设置中导出备份。')}}
 function shuffled(items){const a=items.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]= [a[j],a[i]]}return a}
 function plan(){
- const unseen=shuffled(s.words.filter(w=>!rec(w))).sort((a,b)=>Number(!!b.important)-Number(!!a.important));
+ const pending=s.words.filter(w=>!rec(w));
+ const unseen=shuffled(pending.filter(w=>!w.supplement))
+   .sort((a,b)=>Number(!!b.important)-Number(!!a.important))
+   .concat(pending.filter(w=>w.supplement));
  const now=Date.now();
- const due=s.words.filter(w=>rec(w)?.due<=now).sort((a,b)=>(sprint()?priority(b)-priority(a):Number(weak(b))-Number(weak(a))) || rec(a).due-rec(b).due);
+ const due=s.words.filter(w=>!rec(w)?.stage && rec(w)?.due<=now).sort((a,b)=>(sprint()?priority(b)-priority(a):Number(weak(b))-Number(weak(a))) || rec(a).due-rec(b).due);
  const today=s.days[dateKey()]||{total:0,new:0};
  const days=daysLeft(), studyDays=Math.max(1,(days??1)-(days>3?2:0));
  const target=days===null?s.limit:Math.ceil((unseen.length+today.new)/studyDays);
  const dailyCapacity=Math.floor(s.minutes*60/20);
  const newGoal=Math.min(s.limit,target,dailyCapacity);
  const remaining=Math.max(0,newGoal-today.new);
- const nextDue=Math.min(...s.words.map(rec).filter(r=>r?.due>now).map(r=>r.due));
+ const nextDue=Math.min(...s.words.map(rec).filter(r=>!r?.stage && r?.due>now).map(r=>r.due));
  return {newWords:unseen.slice(0,remaining),due,nextDue,today,dailyCapacity};
 }
 function distance(a,b){
@@ -144,7 +147,7 @@ function showSchedule(){
 function finishSession(){
   const {title,i}=session;
   session=null;
-  main.innerHTML='<h1>'+esc(title)+' · 本轮完成</h1><p>已练习 '+i+' 个词条。</p>';
+  main.innerHTML='<h1>'+esc(title)+' · 本轮完成</h1><p>共完成 '+i+' 题（含强化和间隔练习）。</p>';
   if(tab==='今日'){
     const {newWords,due}=plan();
     if(newWords.length) queueButton('newWords',newWords.length,main);
@@ -185,7 +188,7 @@ function recallCard(w, area){
     const status=document.createElement('small');
     status.setAttribute('role','status');
     const due=new Date(rec(w).due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-    status.textContent=labels[rating]+' · 下次复习 '+due;
+    status.textContent=labels[rating]+' · '+stageResult(w)+(rec(w).stage?'':' · 下次复习 '+due);
     area.append(status);
     const actions=document.createElement('div');
     actions.className='actions';

@@ -33,6 +33,7 @@ const sprint=()=>daysLeft()!==null && daysLeft()>=0 && daysLeft()<=3;
 function level(w){
   const r=rec(w);
   if(!r) return 0;
+  if(r.stage) return r.streak || r.rating===1 ? 2 : 1;
   if(mastered(r)) return 4;
   if(r.rating===1) return 2;
   if(!r.streak) return 1;
@@ -87,14 +88,20 @@ function record(w,rating,seconds,correction=false){
     session.before=rec(w)?JSON.parse(JSON.stringify(rec(w))):null;
     session.day=dateKey();
   }
-  schedule(w,rating,seconds);
+  const step=session.steps[session.i];
+  schedule(w,rating,seconds,step===2);
+  rec(w).stage=rating<2 ? 1 : step===1 ? 2 : step===2 ? 3 : 0;
+  if(step===2 && rating<2) rec(w).confused=session.quiz.answer;
   session.rating=rating;
   checkpoint();
 }
 
 function start(items,title='错词强化'){
   if(!items.length) return;
-  session={items,i:0,title,repeated:[],rating:null};
+  if(s.resume && s.words.some(w=>rec(w)?.stage)){
+    return resumeStudy();
+  }
+  session={items,i:0,title,repeated:[],steps:items.map(()=>0),rating:null};
   advance(false);
 }
 function checkpoint(){
@@ -106,15 +113,63 @@ function resumeStudy(){
   const items=s.resume.items.map(id=>map.get(id));
   if(items.some(w=>!w)){delete s.resume;save();return render()}
   session={...s.resume,items};
+  if(!session.steps){
+    session.steps=items.map(()=>0);
+    if(session.rating!==null && session.rating<2)rec(items[session.i]).stage=1;
+  }
   advance(false);
+}
+const stepNames=['','强化 1/3 · 再次回忆','强化 2/3 · 四选一','强化 3/3 · 最终回忆'];
+function stageResult(w){
+  const next=rec(w).stage;
+  return next?'隔 5 个词后 · '+stepNames[next]:'已过关';
+}
+function insertRetry(w,stage){
+  const {items,steps,i}=session;
+  const target=i+6;
+  // Earlier retries are already due before this slot. Only pad a short tail.
+  if(items.length<target){
+    const used=new Set(items.slice(i).map(x=>x.en));
+    const pool=s.words.filter(x=>!x.supplement || rec(x));
+    for(const x of [...items.slice(0,i).reverse(),...pool.filter(rec),...pool]){
+      if(items.length>=target)break;
+      if(used.has(x.en)||rec(x)?.stage)continue;
+      used.add(x.en);
+      items.push(x);
+      steps.push(-1);
+    }
+  }
+  items.splice(target,0,w);
+  steps.splice(target,0,stage);
+}
+function choiceCard(w,area,practice){
+  const words=new Map(s.words.map(x=>[key(x),x]));
+  const q=session.quiz ||= questionFor(w,'英选中');
+  checkpoint();
+  area.innerHTML='<p>'+(practice?'间隔练习 · 不计入进度':'请选择对应的中文释义')+'</p><div class="choices"></div>';
+  for(const id of q.choices){
+    const button=btn(words.get(id).zh,()=>{
+      if(q.answer)return;
+      q.answer=id;
+      const rating=id===q.id?2:0;
+      if(practice)session.rating=rating;
+      else record(w,rating,(Date.now()-session.started)/1000);
+      choiceCard(w,area,practice);
+    },area.lastChild,q.answer===id);
+    button.disabled=!!q.answer;
+  }
+  if(q.answer){
+    area.insertAdjacentHTML('beforeend',explain(q,words));
+    if(!practice)area.insertAdjacentHTML('beforeend','<p>'+stageResult(w)+'</p>');
+    btn('下一个',()=>advance(),area,true);
+  }
 }
 function advance(next=true){
   if(next){
+    if(session.rating===null)return;
     const word=session.items[session.i];
-    if(session.rating<2 && session.i+4<=session.items.length && !session.repeated.includes(key(word))){
-      session.items.splice(session.i+4,0,word);
-      session.repeated.push(key(word));
-    }
+    if(session.steps[session.i]!==-1 && rec(word).stage)insertRetry(word,rec(word).stage);
+    session.quiz=null;
     session.i++;
     session.rating=null;
     session.before=null;
@@ -135,7 +190,11 @@ function advance(next=true){
   const bar=main.querySelector('.tools');
   word.onclick=()=>bar.querySelector('.speaker').click();
   wordTools(w,bar);
-  recallCard(w,main.querySelector('#response'));
+  const step=session.steps[session.i];
+  if(step)main.querySelector('.card small').textContent+=' · '+(step===-1?'间隔练习':stepNames[step]);
+  const area=main.querySelector('#response');
+  if(step===2 || step===-1)choiceCard(w,area,step===-1);
+  else recallCard(w,area);
 }
 let audioPlayer;
 function pronounce(w,info){
@@ -367,10 +426,12 @@ function weekChart(){
   main.append(chart);
 }
 function home(){
-  const learned=s.words.filter(rec).length;
+  const learned=s.words.filter(w=>rec(w) && !rec(w).stage).length;
+  const pending=s.words.filter(w=>rec(w)?.stage).length;
   const {newWords,due}=plan();
   const percent=Math.round(learned*100/s.words.length);
-  main.innerHTML='<section class="overview"><small>大学英语 II</small><h1>今日学习</h1><div>已学 '+learned+' / '+s.words.length+'<b>'+percent+'%</b></div><progress max="'+s.words.length+'" value="'+learned+'"></progress><small>今日剩余约 '+Math.ceil((newWords.length+due.length)/3)+' 分钟</small></section>';
+  main.innerHTML='<section class="overview"><small>大学英语 II</small><h1>今日学习</h1><div>已过关 '+learned+' / '+s.words.length+'<b>'+percent+'%</b></div><progress max="'+s.words.length+'" value="'+learned+'"></progress><small>今日剩余约 '+Math.ceil((newWords.length+due.length)/3)+' 分钟</small></section>';
+  if(pending)main.insertAdjacentHTML('beforeend','<p>'+pending+' 个词强化中 · 每隔 5 词依次回忆、四选一、最终回忆。答错从第 1 步重新开始。</p>');
   if(s.resume)btn('继续上次 · '+s.resume.title+' '+(s.resume.i+1)+' / '+s.resume.items.length,resumeStudy,main,true);
   if(sprint()){
     const urgent=shuffled(s.words.filter(w=>rec(w) && (weak(w)||w.important||level(w)<3)));
@@ -386,7 +447,7 @@ function home(){
   main.append(links);
   weekChart();
   if(!s.exam)btn('设置考试日期',()=>{tab='设置';render()});
-  if(learned && Date.now()-(s.lastBackup||s.backupSince||0)>=7*DAY){
+  if((learned || pending) && Date.now()-(s.lastBackup||s.backupSince||0)>=7*DAY){
     btn('学习记录待备份 · 立即导出',exportBackup);
   }
 }

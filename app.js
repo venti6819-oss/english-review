@@ -172,6 +172,7 @@ function recallCard(w, area){
   function reveal(rating,restored=false){
     const elapsed = (Date.now()-session.started)/1000;
     if(!restored)record(w,rating,elapsed);
+    drawProgress(w);
     area.innerHTML = '<div class="answer">'+esc(w.pos)+' '+esc(w.zh)+'</div>'+memoryContent(w);
     const near = similar(w)[0];
     if(near && distance(near.en,w.en)<=2){
@@ -188,14 +189,14 @@ function recallCard(w, area){
     const status=document.createElement('small');
     status.setAttribute('role','status');
     const due=new Date(rec(w).due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-    status.textContent=labels[rating]+' · '+stageResult(w)+(rec(w).stage?'':' · 下次复习 '+due);
+    status.textContent=labels[rating]+(rec(w).stage?' · '+(session.steps[session.i] && rating<2?'进度清零，':'')+'隔 5 个词再练':' · 下次复习 '+due);
     area.append(status);
     const actions=document.createElement('div');
     actions.className='actions';
     area.append(actions);
     const mistake=btn('记错了',()=>{
       record(w,0,elapsed,true);
-      advance();
+      reveal(0,true);
     },actions);
     if(session.locked) mistake.remove();
     if(rating===0){
@@ -208,7 +209,7 @@ function recallCard(w, area){
     container.className='ratings';
     for(const rating of [2,1,0]) btn(labels[rating],()=>reveal(rating),container);
   }
-  area.innerHTML='<p>先在心里说出中文释义</p><div></div>';
+  area.innerHTML=session.steps[session.i]===3?'<p>不看提示，完整说出中文释义再判断。</p><div></div>':'<p>先在心里说出中文释义</p><div></div>';
   if(session.rating!==null)reveal(session.rating,true);
   else showRatings(area.lastChild);
 }

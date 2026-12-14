@@ -119,10 +119,22 @@ function resumeStudy(){
   }
   advance(false);
 }
-const stepNames=['','强化 1/3 · 再次回忆','强化 2/3 · 四选一','强化 3/3 · 最终回忆'];
-function stageResult(w){
-  const next=rec(w).stage;
-  return next?'隔 5 个词后 · '+stepNames[next]:'已过关';
+function drawProgress(w){
+  const step=session.steps[session.i];
+  if(step===-1)return;
+  const answered=session.rating!==null;
+  const next=answered?rec(w).stage:step;
+  const count=next?next-1:answered?3:0;
+  const labels=['再次回忆','四选一','最终回忆'];
+  const panel=main.querySelector('.rounds');
+  const message=answered
+    ? count===3 ? (step?'三关全亮，本轮过关':'记得，直接过关')
+      : (step && !count?'进度清零，':'')+'隔 5 个词后'+(next===2?'做四选一':labels[next-1])
+    : step?'第 '+step+' 关 · 已通过 '+count+' 关':'选「记得」直接过关，忘词进入三关强化';
+  panel.innerHTML='<div class="track" aria-hidden="true">'+labels.map((label,i)=>
+    '<span class="'+(i<count?'lit':!answered&&step===i+1?'current':'')+'">'+label+'</span>'
+  ).join('')+'</div><small>'+message+'</small>';
+  panel.querySelector('small').setAttribute('aria-label','已亮 '+count+' 个圆圈。'+message);
 }
 function insertRetry(w,stage){
   const {items,steps,i}=session;
@@ -160,7 +172,7 @@ function choiceCard(w,area,practice){
   }
   if(q.answer){
     area.insertAdjacentHTML('beforeend',explain(q,words));
-    if(!practice)area.insertAdjacentHTML('beforeend','<p>'+stageResult(w)+'</p>');
+    if(!practice)drawProgress(w);
     btn('下一个',()=>advance(),area,true);
   }
 }
@@ -191,7 +203,11 @@ function advance(next=true){
   word.onclick=()=>bar.querySelector('.speaker').click();
   wordTools(w,bar);
   const step=session.steps[session.i];
-  if(step)main.querySelector('.card small').textContent+=' · '+(step===-1?'间隔练习':stepNames[step]);
+  if(step===-1)main.querySelector('.card small').textContent+=' · 间隔练习';
+  else {
+    word.insertAdjacentHTML('beforebegin','<div class="rounds" role="status" aria-atomic="true"></div>');
+    drawProgress(w);
+  }
   const area=main.querySelector('#response');
   if(step===2 || step===-1)choiceCard(w,area,step===-1);
   else recallCard(w,area);
@@ -312,8 +328,9 @@ function questionFor(w,direction){
   const field=reverse?'en':'zh';
   const used=new Set([w[field]]);
   const group=meaningGroups.find(g=>g.includes(w.en))||[];
-  const candidates=similar(w);
-  const preferred=candidates.filter(x=>key(x)===rec(w)?.confused || group.includes(x.en));
+  const candidates=similar(w).filter(x=>!rec(x)?.stage);
+  const preferred=candidates.filter(x=>key(x)===rec(w)?.confused)
+    .concat(candidates.filter(x=>group.includes(x.en)));
   const options=[w];
   for(const x of [...preferred,...candidates]){
     if(used.has(x[field]))continue;
@@ -439,6 +456,7 @@ function home(){
     if(urgent.length)btn('考前冲刺 · 重点与薄弱词',()=>start(urgent.slice(0,20),'考前冲刺'),main,true);
   }
   dailyTasks();
+  main.insertAdjacentHTML('beforeend','<details class="rules"><summary>三个圆圈怎么点亮？</summary><p>第一次就记得，三个圆圈一起亮。选「模糊」「不记得」或「记错了」，就从空心圈开始。</p><ol><li>再次回忆，想出中文后选「记得」。</li><li>四选一，选对中文释义。</li><li>最终回忆，不看选项说出词义。</li></ol><p>每次隔 5 个其他词再问。通过一关亮一圈，三圈全亮就过关。任一关答错或想不清，三圈全灭，隔 5 个词从头再来。</p><p>本轮词数不足时，用不计分的间隔练习补足。过关后仍会按复习计划回顾。</p></details>');
   const links=document.createElement('div');
   links.className='shortcuts';
   const errors=s.words.filter(weak);

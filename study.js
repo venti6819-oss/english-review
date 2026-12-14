@@ -76,6 +76,8 @@ function schedule(w,rating,seconds,exam=false){
   if(exam) counts.tests=(counts.tests||0)+1;
   else if(!old) counts.new++;
 }
+const roundLabels=['再回忆','四选一','再回忆','四选一'];
+const isChoiceStep=step=>step===2 || step===4;
 function record(w,rating,seconds,correction=false){
   if(correction){
     const previous=session.before;
@@ -89,9 +91,9 @@ function record(w,rating,seconds,correction=false){
     session.day=dateKey();
   }
   const step=session.steps[session.i];
-  schedule(w,rating,seconds,step===2);
-  rec(w).stage=rating<2 ? 1 : step===1 ? 2 : step===2 ? 3 : 0;
-  if(step===2 && rating<2) rec(w).confused=session.quiz.answer;
+  schedule(w,rating,seconds,isChoiceStep(step));
+  rec(w).stage=rating<2 ? 1 : step>0 && step<roundLabels.length ? step+1 : 0;
+  if(isChoiceStep(step) && rating<2) rec(w).confused=session.quiz.answer;
   session.rating=rating;
   checkpoint();
 }
@@ -124,13 +126,13 @@ function drawProgress(w){
   if(step===-1)return;
   const answered=session.rating!==null;
   const next=answered?rec(w).stage:step;
-  const count=next?next-1:answered?3:0;
-  const labels=['再次回忆','四选一','最终回忆'];
+  const count=next?next-1:answered?roundLabels.length:0;
+  const labels=roundLabels;
   const panel=main.querySelector('.rounds');
   const message=answered
-    ? count===3 ? (step?'三关全亮，本轮过关':'记得，直接过关')
-      : (step && !count?'进度清零，':'')+'隔 5 个词后'+(next===2?'做四选一':labels[next-1])
-    : step?'第 '+step+' 关 · 已通过 '+count+' 关':'选「记得」直接过关，忘词进入三关强化';
+    ? count===labels.length ? (step?'四关全亮，本轮过关':'记得，直接过关')
+      : (step && !count?'进度清零，':'')+'隔 5 个词后'+(next===4?'做最后一次四选一':next===2?'做四选一':'再次回忆')
+    : step?'第 '+step+' 关 · 已通过 '+count+' 关':'选「记得」直接过关，忘词进入四关强化';
   panel.innerHTML='<div class="track" aria-hidden="true">'+labels.map((label,i)=>
     '<span class="'+(i<count?'lit':!answered&&step===i+1?'current':'')+'">'+label+'</span>'
   ).join('')+'</div><small>'+message+'</small>';
@@ -209,7 +211,7 @@ function advance(next=true){
     drawProgress(w);
   }
   const area=main.querySelector('#response');
-  if(step===2 || step===-1)choiceCard(w,area,step===-1);
+  if(isChoiceStep(step) || step===-1)choiceCard(w,area,step===-1);
   else recallCard(w,area);
 }
 let audioPlayer;
@@ -448,7 +450,7 @@ function home(){
   const {newWords,due}=plan();
   const percent=Math.round(learned*100/s.words.length);
   main.innerHTML='<section class="overview"><small>大学英语 II</small><h1>今日学习</h1><div>已过关 '+learned+' / '+s.words.length+'<b>'+percent+'%</b></div><progress max="'+s.words.length+'" value="'+learned+'"></progress><small>今日剩余约 '+Math.ceil((newWords.length+due.length)/3)+' 分钟</small></section>';
-  if(pending)main.insertAdjacentHTML('beforeend','<p>'+pending+' 个词强化中 · 每隔 5 词依次回忆、四选一、最终回忆。答错从第 1 步重新开始。</p>');
+  if(pending)main.insertAdjacentHTML('beforeend','<p>'+pending+' 个词强化中 · 每隔 5 词依次回忆、四选一、再回忆、四选一。答错从第 1 步重新开始。</p>');
   if(s.resume)btn('继续上次 · '+s.resume.title+' '+(s.resume.i+1)+' / '+s.resume.items.length,resumeStudy,main,true);
   if(sprint()){
     const urgent=shuffled(s.words.filter(w=>rec(w) && (weak(w)||w.important||level(w)<3)));
@@ -456,7 +458,7 @@ function home(){
     if(urgent.length)btn('考前冲刺 · 重点与薄弱词',()=>start(urgent.slice(0,20),'考前冲刺'),main,true);
   }
   dailyTasks();
-  main.insertAdjacentHTML('beforeend','<details class="rules"><summary>三个圆圈怎么点亮？</summary><p>第一次就记得，三个圆圈一起亮。选「模糊」「不记得」或「记错了」，就从空心圈开始。</p><ol><li>再次回忆，想出中文后选「记得」。</li><li>四选一，选对中文释义。</li><li>最终回忆，不看选项说出词义。</li></ol><p>每次隔 5 个其他词再问。通过一关亮一圈，三圈全亮就过关。任一关答错或想不清，三圈全灭，隔 5 个词从头再来。</p><p>本轮词数不足时，用不计分的间隔练习补足。过关后仍会按复习计划回顾。</p></details>');
+  main.insertAdjacentHTML('beforeend','<details class="rules"><summary>四个圆圈怎么点亮？</summary><p>第一次就记得，四个圆圈一起亮。选「模糊」「不记得」或「记错了」，就从空心圈开始。</p><ol><li>再次回忆，想出中文后选「记得」。</li><li>四选一，选对中文释义。</li><li>再回忆，不看选项说出词义。</li><li>最后再做一次四选一，答对才过关。</li></ol><p>每次隔 5 个其他词再问。通过一关亮一圈，四圈全亮就过关。任一关答错或想不清，四圈全灭，隔 5 个词从头再来。</p><p>本轮词数不足时，用不计分的间隔练习补足。过关后仍会按复习计划回顾。</p></details>');
   const links=document.createElement('div');
   links.className='shortcuts';
   const errors=s.words.filter(weak);

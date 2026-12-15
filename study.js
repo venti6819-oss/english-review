@@ -92,6 +92,7 @@ function record(w,rating,seconds,correction=false){
   }
   const step=session.steps[session.i];
   schedule(w,rating,seconds,isChoiceStep(step));
+  if(!session.before && step===0)rec(w).firstRemembered=rating===2;
   rec(w).stage=rating<2 ? 1 : step>0 && step<roundLabels.length ? step+1 : 0;
   if(isChoiceStep(step) && rating<2) rec(w).confused=session.quiz.answer;
   session.rating=rating;
@@ -138,6 +139,31 @@ function drawProgress(w){
   ).join('')+'</div><small>'+message+'</small>';
   panel.querySelector('small').setAttribute('aria-label','已亮 '+count+' 个圆圈。'+message);
 }
+function skipInNewStudy(w){
+  if(session?.title!=='学习新词')return false;
+  const r=rec(w);
+  // Older saves did not store the first response.
+  return r && !r.stage && (r.firstRemembered ?? (r.errors===0 && r.good>(r.tests||0)));
+}
+function cleanSavedQueue(){
+  if(session.title!=='学习新词')return;
+  const {items,steps,i}=session;
+  const used=new Set(items.slice(i).map(x=>x.en));
+  for(let j=items.length-1;j>=i;j--){
+    if(j===i && session.rating!==null)continue;
+    if(steps[j]>0 || !skipInNewStudy(items[j]))continue;
+    const replacement=steps[j]===-1 && s.words.find(x=>!used.has(x.en) && !rec(x)?.stage && !skipInNewStudy(x));
+    if(replacement){
+      items[j]=replacement;
+      used.add(replacement.en);
+    }else{
+      items.splice(j,1);
+      steps.splice(j,1);
+    }
+    if(j===i)session.quiz=null;
+  }
+  if(session.rating===null && session.quiz?.choices.some(id=>s.words.some(x=>key(x)===id && skipInNewStudy(x))))session.quiz=null;
+}
 function insertRetry(w,stage){
   const {items,steps,i}=session;
   const target=i+6;
@@ -145,9 +171,9 @@ function insertRetry(w,stage){
   if(items.length<target){
     const used=new Set(items.slice(i).map(x=>x.en));
     const pool=s.words.filter(x=>!x.supplement || rec(x));
-    for(const x of [...items.slice(0,i).reverse(),...pool.filter(rec),...pool]){
+    for(const x of [...items.slice(0,i).reverse(),...pool.filter(rec),...pool,...s.words.filter(x=>x.supplement && !rec(x))]){
       if(items.length>=target)break;
-      if(used.has(x.en)||rec(x)?.stage)continue;
+      if(used.has(x.en)||rec(x)?.stage||skipInNewStudy(x))continue;
       used.add(x.en);
       items.push(x);
       steps.push(-1);
@@ -156,8 +182,15 @@ function insertRetry(w,stage){
   items.splice(target,0,w);
   steps.splice(target,0,stage);
 }
+// Keep four choices even when almost the whole course was known at first sight.
+const spareChoices=[
+  {en:'lantern',zh:'灯笼'},
+  {en:'orchard',zh:'果园'},{en:'pebble',zh:'鹅卵石'},
+  {en:'compass',zh:'指南针'},{en:'fountain',zh:'喷泉'}
+];
 function choiceCard(w,area,practice){
   const words=new Map(s.words.map(x=>[key(x),x]));
+  for(const x of spareChoices)if(!words.has(key(x)))words.set(key(x),x);
   const q=session.quiz ||= questionFor(w,'英选中');
   checkpoint();
   area.innerHTML='<p>'+(practice?'间隔练习 · 不计入进度':'请选择对应的中文释义')+'</p><div class="choices"></div>';
@@ -189,6 +222,7 @@ function advance(next=true){
     session.before=null;
     session.locked=false;
   }
+  if(!next)cleanSavedQueue();
   window.scrollTo(0,0);
   if(session.i>=session.items.length){
     delete s.resume;
@@ -330,11 +364,12 @@ function questionFor(w,direction){
   const field=reverse?'en':'zh';
   const used=new Set([w[field]]);
   const group=meaningGroups.find(g=>g.includes(w.en))||[];
-  const candidates=similar(w).filter(x=>!rec(x)?.stage);
+  const candidates=similar(w).filter(x=>!rec(x)?.stage && !skipInNewStudy(x));
   const preferred=candidates.filter(x=>key(x)===rec(w)?.confused)
     .concat(candidates.filter(x=>group.includes(x.en)));
   const options=[w];
-  for(const x of [...preferred,...candidates]){
+  const fallback=session?.title==='学习新词'?spareChoices.filter(x=>!s.words.some(y=>y.en===x.en)):[];
+  for(const x of [...preferred,...candidates,...fallback]){
     if(used.has(x[field]))continue;
     used.add(x[field]);
     options.push(x);

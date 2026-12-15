@@ -174,7 +174,7 @@ function recallCard(w, area){
     if(!restored)record(w,rating,elapsed);
     drawProgress(w);
     area.innerHTML = '<div class="answer">'+esc(w.pos)+' '+esc(w.zh)+'</div>'+memoryContent(w);
-    const near = similar(w)[0];
+    const near = similar(w).find(x=>!skipInNewStudy(x));
     if(near && distance(near.en,w.en)<=2){
       const line=document.createElement('p');
       line.innerHTML=compare(w,near);

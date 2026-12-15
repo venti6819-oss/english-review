@@ -493,6 +493,7 @@ function home(){
     if(urgent.length)btn('考前冲刺 · 重点与薄弱词',()=>start(urgent.slice(0,20),'考前冲刺'),main,true);
   }
   dailyTasks();
+  main.insertAdjacentHTML('beforeend','<p><a href="sort.html" style="color:inherit">词汇初筛 · 分出认识和不认识的词</a></p>');
   main.insertAdjacentHTML('beforeend','<details class="rules"><summary>四个圆圈怎么点亮？</summary><p>第一次就记得，四个圆圈一起亮。选「模糊」「不记得」或「记错了」，就从空心圈开始。</p><ol><li>再次回忆，想出中文后选「记得」。</li><li>四选一，选对中文释义。</li><li>再回忆，不看选项说出词义。</li><li>最后再做一次四选一，答对才过关。</li></ol><p>每次隔 5 个其他词再问。通过一关亮一圈，四圈全亮就过关。任一关答错或想不清，四圈全灭，隔 5 个词从头再来。</p><p>本轮词数不足时，用不计分的间隔练习补足。过关后仍会按复习计划回顾。</p></details>');
   const links=document.createElement('div');
   links.className='shortcuts';

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f4ed">
+<title>词汇初筛 · 词习</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="sort.css">
+<script defer src="words.js"></script>
+<script defer src="memory.js"></script>
+<script defer src="pronunciation.js"></script>
+<script defer src="supplement.js"></script>
+<script defer src="sort.js"></script>
+</head>
+<body>
+<header><a href="./" aria-label="返回词习主页"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6Q10 4 16 9Q22 4 29 6V25Q22 23 16 28Q10 23 3 25ZM16 9V28"/><path stroke="#cf593f" stroke-width="3" d="m22 3 0 12"/></svg>词习</a><span>大学英语 II</span></header>
+<main>
+<div class="row"><h1>词汇初筛</h1><button id="undo" disabled>↶ 撤销上一个</button></div>
+<div class="row progress"><span id="count"></span><span id="percent"></span></div>
+<div class="bar"><i></i><i></i></div>
+<nav aria-label="查看分类">
+<button data-tab="0">待分 <b></b></button>
+<button data-tab="1">不认识 <b></b></button>
+<button data-tab="2">认识 <b></b></button>
+</nav>
+<section id="deck">
+<article aria-live="polite">
+<div class="row label"><span id="number"></span><button id="sound" aria-label="播放英文发音"><svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 M19 6Q25 12 19 18"/></svg></button></div>
+<div class="term"><h2 lang="en"></h2><span id="ipa"></span></div>
+<button id="reveal" aria-expanded="false">查看释义</button>
+<div id="definition" hidden></div>
+</article>
+<div class="actions"><button id="no">×　不认识</button><button id="yes">✓　认识</button></div>
+<p class="keys">← 不认识　　空格 查看释义　　认识 →</p>
+</section>
+<section id="results" hidden>
+<div class="row"><input type="search" aria-label="搜索词汇" placeholder="搜索英文或中文"><button id="export">导出词表</button></div>
+<ul></ul>
+</section>
+<section id="done" hidden><h2>全部分好了</h2><p>点上方分类查看词表，也可以随时改选。</p><button id="review">查看不认识的词</button></section>
+<p role="status" id="status"></p>
+<footer>分类仅保存在当前浏览器，与原学习进度分开。<br><a href="./">返回词习主页</a></footer>
+</main>
+</body></html>

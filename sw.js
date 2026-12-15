@@ -1,4 +1,4 @@
-const cacheName = 'english-review-shell-v13';
+const cacheName = 'english-review-shell-v14';
 const assets = ['./','index.html','words.js','memory.js','translations.js','fsrs.js','pronunciation.js','supplement.js','study.js','app.js','style.css','manifest.webmanifest','icon.png'];
 assets.push('sort.html','sort.js','sort.css');
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets.map(url=>new Request(url,{cache:"reload"}))))));

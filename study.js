@@ -124,7 +124,7 @@ function resumeStudy(){
 }
 function drawProgress(w){
   const step=session.steps[session.i];
-  if(step===-1)return;
+
   const answered=session.rating!==null;
   const next=answered?rec(w).stage:step;
   const count=next?next-1:answered?roundLabels.length:0;
@@ -132,7 +132,7 @@ function drawProgress(w){
   const panel=main.querySelector('.rounds');
   const message=answered
     ? count===labels.length ? (step?'四关全亮，本轮过关':'记得，直接过关')
-      : (step && !count?'进度清零，':'')+'隔 5 个词后'+(next===4?'做最后一次四选一':next===2?'做四选一':'再次回忆')
+      : (step && !count?'进度清零，':'')+retryDelay()+(next===4?'做最后一次四选一':next===2?'做四选一':'再次回忆')
     : step?'第 '+step+' 关 · 已通过 '+count+' 关':'选「记得」直接过关，忘词进入四关强化';
   panel.innerHTML='<div class="track" aria-hidden="true">'+labels.map((label,i)=>
     '<span class="'+(i<count?'lit':!answered&&step===i+1?'current':'')+'">'+label+'</span>'
@@ -146,41 +146,37 @@ function skipInNewStudy(w){
   return r && !r.stage && (r.firstRemembered ?? (r.errors===0 && r.good>(r.tests||0)));
 }
 function cleanSavedQueue(){
-  if(session.title!=='学习新词')return;
   const {items,steps,i}=session;
-  const used=new Set(items.slice(i).map(x=>x.en));
   for(let j=items.length-1;j>=i;j--){
-    if(j===i && session.rating!==null)continue;
-    if(steps[j]>0 || !skipInNewStudy(items[j]))continue;
-    const replacement=steps[j]===-1 && s.words.find(x=>!used.has(x.en) && !rec(x)?.stage && !skipInNewStudy(x));
-    if(replacement){
-      items[j]=replacement;
-      used.add(replacement.en);
-    }else{
+    if(steps[j]===-1 || (steps[j]===0 && (j>i || session.rating===null) && skipInNewStudy(items[j]))){
       items.splice(j,1);
       steps.splice(j,1);
+      if(j===i){session.quiz=null;session.rating=null}
     }
-    if(j===i)session.quiz=null;
   }
-  if(session.rating===null && session.quiz?.choices.some(id=>s.words.some(x=>key(x)===id && skipInNewStudy(x))))session.quiz=null;
+}
+function retryDelay(){
+  const gap=Math.min(5,session.items.length-session.i-1);
+  return gap?'隔 '+gap+' 个词后':'接下来';
 }
 function insertRetry(w,stage){
-  const {items,steps,i}=session;
-  const target=i+6;
-  // Earlier retries are already due before this slot. Only pad a short tail.
-  if(items.length<target){
-    const used=new Set(items.slice(i).map(x=>x.en));
-    const pool=s.words.filter(x=>!x.supplement || rec(x));
-    for(const x of [...items.slice(0,i).reverse(),...pool.filter(rec),...pool,...s.words.filter(x=>x.supplement && !rec(x))]){
-      if(items.length>=target)break;
-      if(used.has(x.en)||rec(x)?.stage||skipInNewStudy(x))continue;
-      used.add(x.en);
-      items.push(x);
-      steps.push(-1);
-    }
-  }
-  items.splice(target,0,w);
-  steps.splice(target,0,stage);
+  // Space retries with real questions only. At the tail, use the remaining slots.
+  const target=Math.min(session.i+6,session.items.length);
+  session.items.splice(target,0,w);
+  session.steps.splice(target,0,stage);
+}
+function nextButton(area){
+  const {items,i,title,rating}=session;
+  const complete=title==='学习新词' && rating===2 && !rec(items[i]).stage &&
+    i===items.length-1;
+  if(complete && s.words.some(w=>!rec(w))){
+    btn('跳过总结，背下一组',()=>{
+      delete s.resume;
+      session=null;
+      startQueue('newWords');
+    },area,true);
+    btn('查看本组总结',()=>advance(),area);
+  }else btn(complete?'完成本组':'下一个',()=>advance(),area,true);
 }
 // Keep four choices even when almost the whole course was known at first sight.
 const spareChoices=[
@@ -188,34 +184,33 @@ const spareChoices=[
   {en:'orchard',zh:'果园'},{en:'pebble',zh:'鹅卵石'},
   {en:'compass',zh:'指南针'},{en:'fountain',zh:'喷泉'}
 ];
-function choiceCard(w,area,practice){
+function choiceCard(w,area){
   const words=new Map(s.words.map(x=>[key(x),x]));
   for(const x of spareChoices)if(!words.has(key(x)))words.set(key(x),x);
   const q=session.quiz ||= questionFor(w,'英选中');
   checkpoint();
-  area.innerHTML='<p>'+(practice?'间隔练习 · 不计入进度':'请选择对应的中文释义')+'</p><div class="choices"></div>';
+  area.innerHTML='<p>请选择对应的中文释义</p><div class="choices"></div>';
   for(const id of q.choices){
     const button=btn(words.get(id).zh,()=>{
       if(q.answer)return;
       q.answer=id;
       const rating=id===q.id?2:0;
-      if(practice)session.rating=rating;
-      else record(w,rating,(Date.now()-session.started)/1000);
-      choiceCard(w,area,practice);
+      record(w,rating,(Date.now()-session.started)/1000);
+      choiceCard(w,area);
     },area.lastChild,q.answer===id);
     button.disabled=!!q.answer;
   }
   if(q.answer){
     area.insertAdjacentHTML('beforeend',explain(q,words));
-    if(!practice)drawProgress(w);
-    btn('下一个',()=>advance(),area,true);
+    drawProgress(w);
+    nextButton(area);
   }
 }
 function advance(next=true){
   if(next){
     if(session.rating===null)return;
     const word=session.items[session.i];
-    if(session.steps[session.i]!==-1 && rec(word).stage)insertRetry(word,rec(word).stage);
+    if(rec(word).stage)insertRetry(word,rec(word).stage);
     session.quiz=null;
     session.i++;
     session.rating=null;
@@ -239,13 +234,10 @@ function advance(next=true){
   word.onclick=()=>bar.querySelector('.speaker').click();
   wordTools(w,bar);
   const step=session.steps[session.i];
-  if(step===-1)main.querySelector('.card small').textContent+=' · 间隔练习';
-  else {
-    word.insertAdjacentHTML('beforebegin','<div class="rounds" role="status" aria-atomic="true"></div>');
-    drawProgress(w);
-  }
+  word.insertAdjacentHTML('beforebegin','<div class="rounds" role="status" aria-atomic="true"></div>');
+  drawProgress(w);
   const area=main.querySelector('#response');
-  if(isChoiceStep(step) || step===-1)choiceCard(w,area,step===-1);
+  if(isChoiceStep(step))choiceCard(w,area);
   else recallCard(w,area);
 }
 let audioPlayer;
@@ -484,8 +476,8 @@ function home(){
   const pending=s.words.filter(w=>rec(w)?.stage).length;
   const {newWords,due}=plan();
   const percent=Math.round(learned*100/s.words.length);
-  main.innerHTML='<section class="overview"><small>大学英语 II</small><h1>今日学习</h1><div>已过关 '+learned+' / '+s.words.length+'<b>'+percent+'%</b></div><progress max="'+s.words.length+'" value="'+learned+'"></progress><small>今日剩余约 '+Math.ceil((newWords.length+due.length)/3)+' 分钟</small></section>';
-  if(pending)main.insertAdjacentHTML('beforeend','<p>'+pending+' 个词强化中 · 每隔 5 词依次回忆、四选一、再回忆、四选一。答错从第 1 步重新开始。</p>');
+  main.innerHTML='<section class="overview"><small>大学英语 II · 初筛生词</small><h1>今日学习</h1><div>已过关 '+learned+' / '+s.words.length+'<b>'+percent+'%</b></div><progress max="'+s.words.length+'" value="'+learned+'"></progress><small>每组最多 20 个新词，每天不限组数</small></section>';
+  if(pending)main.insertAdjacentHTML('beforeend','<p>'+pending+' 个词强化中 · 依次回忆、四选一、再回忆、四选一。答错从第 1 步重新开始。</p>');
   if(s.resume)btn('继续上次 · '+s.resume.title+' '+(s.resume.i+1)+' / '+s.resume.items.length,resumeStudy,main,true);
   if(sprint()){
     const urgent=shuffled(s.words.filter(w=>rec(w) && (weak(w)||w.important||level(w)<3)));
@@ -494,7 +486,7 @@ function home(){
   }
   dailyTasks();
   main.insertAdjacentHTML('beforeend','<p><a href="sort.html" style="color:inherit">词汇初筛 · 分出认识和不认识的词</a></p>');
-  main.insertAdjacentHTML('beforeend','<details class="rules"><summary>四个圆圈怎么点亮？</summary><p>第一次就记得，四个圆圈一起亮。选「模糊」「不记得」或「记错了」，就从空心圈开始。</p><ol><li>再次回忆，想出中文后选「记得」。</li><li>四选一，选对中文释义。</li><li>再回忆，不看选项说出词义。</li><li>最后再做一次四选一，答对才过关。</li></ol><p>每次隔 5 个其他词再问。通过一关亮一圈，四圈全亮就过关。任一关答错或想不清，四圈全灭，隔 5 个词从头再来。</p><p>本轮词数不足时，用不计分的间隔练习补足。过关后仍会按复习计划回顾。</p></details>');
+  main.insertAdjacentHTML('beforeend','<details class="rules"><summary>四个圆圈怎么点亮？</summary><p>第一次就记得，四个圆圈一起亮。选「模糊」「不记得」或「记错了」，就从空心圈开始。</p><ol><li>再次回忆，想出中文后选「记得」。</li><li>四选一，选对中文释义。</li><li>再回忆，不看选项说出词义。</li><li>最后再做一次四选一，答对才过关。</li></ol><p>尽量隔 5 个其他词再问。通过一关亮一圈，四圈全亮就过关。任一关答错或想不清，四圈全灭，从头再来。</p><p>本组剩余不足 5 题时缩短间隔，不加补位题。过关后仍会按复习计划回顾。</p></details>');
   const links=document.createElement('div');
   links.className='shortcuts';
   const errors=s.words.filter(weak);
